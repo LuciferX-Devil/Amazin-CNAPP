@@ -1,0 +1,17 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Local AWS lab: current Python file",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "lab",
+      "python": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
+      "args": ["${file}"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "env": { "LAB_TRACEBACK": "1" },
+      "justMyCode": true
+    }
+  ]
+}

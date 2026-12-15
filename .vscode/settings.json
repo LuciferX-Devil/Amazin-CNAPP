@@ -1,0 +1,33 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
+  "python.useEnvironmentsExtension": false,
+  "python.terminal.activateEnvironment": false,
+  "python-envs.terminal.autoActivationType": "off",
+  "terminal.integrated.env.windows": {
+    "PATH": "${workspaceFolder}\\.venv\\Scripts;${env:PATH}",
+    "VIRTUAL_ENV": "${workspaceFolder}\\.venv",
+    "PSModulePath": "${env:USERPROFILE}\\Documents\\WindowsPowerShell\\Modules;${env:ProgramFiles}\\WindowsPowerShell\\Modules;${env:SystemRoot}\\System32\\WindowsPowerShell\\v1.0\\Modules"
+  },
+  "terminal.integrated.profiles.windows": {
+    "Lab PowerShell": {
+      "path": "${env:SystemRoot}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      "args": [
+        "-NoLogo",
+        "-NoProfile",
+        "-NoExit",
+        "-Command",
+        "function prompt { Write-Host '[CNAPP]' -ForegroundColor Magenta -NoNewline; ' > ' }"
+      ]
+    }
+  },
+  "terminal.integrated.defaultProfile.windows": "Lab PowerShell",
+  "terminal.integrated.cwd": "${workspaceFolder}",
+  "files.watcherExclude": {
+    "**/.tools/**": true,
+    "**/.venv/**": true
+  },
+  "search.exclude": {
+    "**/.tools": true,
+    "**/.venv": true
+  }
+}

@@ -1,0 +1,14 @@
+*
+!/.gitignore
+!/exercise*.py
+!/lab/
+!/lab/*.py
+!/tests/
+!/tests/*.py
+!/.vscode/
+!/.vscode/settings.json
+!/.vscode/tasks.json
+!/.vscode/launch.json
+!/pytest.ini
+!/requirements.in
+!/requirements.txt
