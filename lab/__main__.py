@@ -9,12 +9,14 @@ from lab.safety import offline_lab
 from lab.fixtures import seed
 from contextlib import ExitStack
 from lab.exception_scenarios import SCENARIOS, exception_scenario
+from lab.multiservice import SCENARIOS as MULTISERVICE_SCENARIOS, multiservice_scenario
 
 def select_scenario(exercise=None, scenario=None):
     if scenario is not None:
         return scenario
     name = Path(exercise).name.lower() if exercise else ""
-    return {"exercise02.py": "pagination", "exercise03.py": "ex3-success"}.get(name, "baseline")
+    return {"exercise02.py": "pagination", "exercise03.py": "ex3-success",
+            "exercise04.py": "ex4-success"}.get(name, "baseline")
 
 def run(exercise=None, scenario=None):
     with offline_lab() as session, ExitStack() as stack:
@@ -26,6 +28,8 @@ def run(exercise=None, scenario=None):
             resources = seed(session)
         elif selected in SCENARIOS:
             resources = stack.enter_context(exception_scenario(session, selected))
+        elif selected in MULTISERVICE_SCENARIOS:
+            resources = stack.enter_context(multiservice_scenario(session, selected))
         else:
             raise ValueError(f"Unknown lab scenario: {selected}")
         if exercise:
@@ -37,8 +41,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Run an exercise inside the offline AWS lab.")
     parser.add_argument("exercise", nargs="?")
     parser.add_argument("--traceback", action="store_true", help="Show full error details")
-    parser.add_argument("--scenario", choices=["baseline", "pagination", *SCENARIOS],
-                        help="Defaults: exercise02.py=pagination; exercise03.py=ex3-success; others=baseline")
+    parser.add_argument("--scenario", choices=["baseline", "pagination", *SCENARIOS, *MULTISERVICE_SCENARIOS],
+                        help="Defaults: exercise02.py=pagination; exercise03.py=ex3-success; exercise04.py=ex4-success; others=baseline")
     args = parser.parse_args(argv)
     try:
         run(args.exercise, args.scenario)
