@@ -7,20 +7,25 @@ import sys
 import traceback
 from lab.safety import offline_lab
 from lab.fixtures import seed
+from contextlib import ExitStack
+from lab.exception_scenarios import SCENARIOS, exception_scenario
 
 def select_scenario(exercise=None, scenario=None):
     if scenario is not None:
         return scenario
-    return "pagination" if exercise and Path(exercise).name.lower() == "exercise02.py" else "baseline"
+    name = Path(exercise).name.lower() if exercise else ""
+    return {"exercise02.py": "pagination", "exercise03.py": "ex3-success"}.get(name, "baseline")
 
 def run(exercise=None, scenario=None):
-    with offline_lab() as session:
+    with offline_lab() as session, ExitStack() as stack:
         selected = select_scenario(exercise, scenario)
         if selected == "pagination":
             from lab.pagination import seed_pagination
             resources = seed_pagination(session)
         elif selected == "baseline":
             resources = seed(session)
+        elif selected in SCENARIOS:
+            resources = stack.enter_context(exception_scenario(session, selected))
         else:
             raise ValueError(f"Unknown lab scenario: {selected}")
         if exercise:
@@ -32,8 +37,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Run an exercise inside the offline AWS lab.")
     parser.add_argument("exercise", nargs="?")
     parser.add_argument("--traceback", action="store_true", help="Show full error details")
-    parser.add_argument("--scenario", choices=["baseline", "pagination"],
-                        help="Defaults to pagination for exercise02.py; baseline otherwise")
+    parser.add_argument("--scenario", choices=["baseline", "pagination", *SCENARIOS],
+                        help="Defaults: exercise02.py=pagination; exercise03.py=ex3-success; others=baseline")
     args = parser.parse_args(argv)
     try:
         run(args.exercise, args.scenario)
