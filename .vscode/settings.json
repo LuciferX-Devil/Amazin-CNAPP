@@ -29,5 +29,6 @@
   "search.exclude": {
     "**/.tools": true,
     "**/.venv": true
-  }
+  },
+  "python.REPL.enableREPLSmartSend": false
 }
