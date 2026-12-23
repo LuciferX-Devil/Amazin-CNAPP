@@ -17,6 +17,13 @@ The implementation uses lists and dictionaries to separate collected configurati
 
 ## Current work
 
+Completed since the previous checkpoint:
+
+- ✅ Default missing IPv4 and IPv6 address lists without raising an iteration error.
+- ✅ Distinguish missing ingress permissions from an explicitly empty permission list.
+- ✅ Read security-group API error codes/messages from the exception response.
+- ✅ Evaluate unrestricted SSH/RDP rules and emit separate findings per security group.
+
 The current posture collector also records S3 bucket versioning metadata. Successful responses preserve Enabled, Suspended and an absent Status as distinct evidence. S3 security findings and bucket-level public access block evaluation are not implemented yet.
 
 Pending work:
