@@ -1,5 +1,67 @@
 from botocore.exceptions import ClientError
 
+def SSH_Check(IpPerms):
+    Security="PASS"
+    Reason="SSH access is restricted at this level."
+    for ip in IpPerms:
+        if (ip["IpProtocol"] == "-1"):
+            for a in ip["Ipv4"]:
+                if (a == "0.0.0.0/0"):
+                    Security="FAIL"
+                    Reason = "All protocols allowed for all Ipv4 address ranges"
+            for a in ip["Ipv6"]:
+                if (a == "::/0"):
+                    Security = "FAIL"
+                    Reason= "All protocols allowed for all Ipv6 address ranges"
+        start=-1
+        end=-1
+        if(ip["FromPort"]!=None):
+            start=ip["FromPort"]
+        if(ip["ToPort"]!=None):
+            end=ip["ToPort"]
+        check = start<=22<=end
+        if (ip["IpProtocol"] in ("tcp","6")):
+            for a in ip["Ipv4"]:
+                if (a == "0.0.0.0/0") and check:
+                    Security="FAIL"
+                    Reason= "Port 22 is open on all Ipv4 address ranges."
+            for a in ip["Ipv6"]:
+                if (a == "::/0") and check:
+                    Security = "FAIL"
+                    Reason= "Port 22 is open on all Ipv6 address ranges."
+    return [Security,Reason]
+
+def RDP_Check(IpPerms):
+    Security = "PASS"
+    Reason = "RDP access is restricted at this level."
+    for ip in IpPerms:
+        if ip["IpProtocol"]=="-1":
+            for a in ip["Ipv4"]:
+                if a=="0.0.0.0/0":
+                    Security="FAIL"
+                    Reason = "All protocols are allowed on all Ipv4 address ranges."
+            for a in ip["Ipv6"]:
+                if a == "::/0":
+                    Security="FAIL"
+                    Reason = "All protocols are allowed on all Ipv6 address ranges."
+        start=-1
+        end=-1
+        if ip["FromPort"]!=None:
+            start = ip["FromPort"]
+        if ip["ToPort"]!=None:
+            end=ip["ToPort"]
+        check = start<=3389<=end
+        if ip["IpProtocol"] in ("tcp","6"):
+            for a in ip["Ipv4"]:
+                if check and (a=="0.0.0.0/0"):
+                    Security="FAIL"
+                    Reason = "Port 3389 is open on all Ipv4 address ranges."
+            for a in ip["Ipv6"]:
+                if check and (a=="::/0"):
+                    Security="FAIL"
+                    Reason = "Port 3389 is open on all Ipv6 address ranges."
+    return [Security,Reason]
+
 ec2 = session.client("ec2")
 paginator = ec2.get_paginator("describe_instances")
 pages = paginator.paginate(PaginationConfig = {"PageSize":5})
@@ -21,7 +83,7 @@ try:
                     reason = "HttpTokens cannot be retrieved"
                 result = {"InstanceId" : instance["InstanceId"],
                           "MetadataOptions" : {
-                              "HttpEndpoint" : instance.get("MetadataOptions",{}).get("HttpEndpoint","NONE"),
+                              "HttpEndpoint" : instance.get("MetadataOptions",{}).get("HttpEndpoint","NONE"), 
                               "HttpTokens" : httptoken
                             },
                             "Policy": policy
@@ -96,23 +158,123 @@ pages = paginator.paginate(PaginationConfig = {"PageSize":5})
 try:
     for page in pages:
         for secure in page["SecurityGroups"]:
-            result = {
-                "GroupId" : secure.get("GroupId"),
-                "IpPermissions" : [
-                    {
-                        "IpProtocol" : a.get("IpProtocol"),
-                        "FromPort" : a.get("FromPort"),
-                        "ToPort" : a.get("ToPort"),
-                        "Ip" : [r.get("CidrIp") for r in a.get("IpRanges")],
-                        "Ipv6" : [r.get("CidrIpv6") for r in a.get("Ipv6Ranges")]
-                    }
-                    for a in secure["IpPermissions"]
-                ]
-            }
+            permissions = secure.get("IpPermissions")
+            if(permissions!=None):
+                IpPerms = [
+                        {
+                            "IpProtocol" : a.get("IpProtocol"),
+                            "FromPort" : a.get("FromPort"),
+                            "ToPort" : a.get("ToPort"),
+                            "Ipv4" : [r.get("CidrIp") for r in a.get("IpRanges",[])],
+                            "Ipv6" : [r.get("CidrIpv6") for r in a.get("Ipv6Ranges",[])]
+                        }
+                        for a in permissions
+                    ]
+                ssh = SSH_Check(IpPerms)
+                rdp = RDP_Check(IpPerms)
+                result = {
+                        "GroupId" : secure.get("GroupId"),
+                        "IpPermissions" : IpPerms,
+                        "SSH_Check" : ssh[0],
+                        "RDP_Check" : rdp[0]
+                } 
+                find = {
+                    "rule_id" : "SG-001",
+                    "account_id" : resources["account"],
+                    "region" : ec2.meta.region_name,
+                    "service" : "ec2",
+                    "resource_type" : "security_group",
+                    "resource_id" : secure.get("GroupId"),
+                    "evidence" : {
+                        "IpPerms" : IpPerms
+                    },
+                    "status" : ssh[0],
+                    "reason" : ssh[1],
+                    "error_code" : None
+                }
+                finding.append(find)
+                find = {
+                    "rule_id" : "SG-002",
+                    "account_id" : resources["account"],
+                    "region" : ec2.meta.region_name,
+                    "service" : "ec2",
+                    "resource_type" : "security_group",
+                    "resource_id" : secure.get("GroupId"),
+                    "evidence" : {
+                        "IpPerms" : IpPerms
+                    },
+                    "status" : rdp[0],                
+                    "reason" :  rdp[1],
+                    "error_code" : None
+                }
+                finding.append(find)
+            else:
+                IpPerms = "NOT ACCESSIBLE"
+                result = {
+                    "GroupId" : secure.get("GroupId"),
+                    "IpPermissions" : IpPerms,
+                    "SSH_Check" : "NOT_ACCESSIBLE",
+                    "RDP_Check" : "NOT_ACCESSIBLE"
+                }
+                find = {
+                    "rule_id" : "SG-001",
+                    "account_id" : resources["account"],
+                    "region" : ec2.meta.region_name,
+                    "service" : "ec2",
+                    "resource_type" : "security_group",
+                    "resource_id" : secure.get("GroupId"),
+                    "evidence" : {
+                        "IpPerms" : None
+                    },
+                    "status" : "NOT_EVALUATED",
+                    "reason" : "IP permissions could not be retrieved.",
+                    "error_code" : None
+                }
+                finding.append(find)
+                find = {
+                    "rule_id" : "SG-002",
+                    "account_id" : resources["account"],
+                    "region" : ec2.meta.region_name,
+                    "service" : "ec2",
+                    "resource_type" : "security_group",
+                    "resource_id" : secure.get("GroupId"),
+                    "evidence" : {
+                        "IpPerms" : None
+                    },
+                    "status" : "NOT_EVALUATED",                
+                    "reason" :  "IP permissions could not be retrieved.",
+                    "error_code" : None
+                }
+                finding.append(find)
             results.append(result)
 except ClientError as e:
-    print(e.response["Error"]["Code"]+" "+["Error"]["Message"])
+    print(e.response["Error"]["Code"]+" "+e.response["Error"]["Message"])
 else:
     print("Error Code: NONE")
+s3 = session.client("s3")
+paginator = s3.get_paginator("list_buckets")
+pages = paginator.paginate(PaginationConfig = {"PageSize":5})
+try:
+    for page in pages:
+        for bucket in page["Buckets"]:
+            version_status = s3.get_bucket_versioning(Bucket=bucket["Name"]).get("Status")
+            if(version_status==None):
+                result = {
+                    "BucketName" : bucket["Name"],
+                    "Versioning_Status" : None
+                }
+            else:
+                result = {
+                    "BucketName" : bucket["Name"],
+                    "Versioning_Status" : version_status
+                }
+            results.append(result)
+except ClientError as e:
+    print(e.response["Error"]["Code"]+" "+e.response["Error"]["Message"])
+else:
+    print("Error Code: NONE")
+print("RESULTS:")
 print(results)
+print("------------------------------------------------------------------------------------")
+print("FINDINGS:")
 print(finding)
